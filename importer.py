@@ -296,6 +296,8 @@ class EggContext:
                 if not object.animation_data:
                     object.animation_data_create()
                 object.animation_data.action = self.bundle_actions[name]
+                if bpy.app.version >= (5, 0):
+                    object.animation_data.action_slot = self.bundle_actions[name].slots[0]
 
 
 class EggRenderMode:
@@ -1940,6 +1942,12 @@ class EggBundle(EggTable):
             if self.name:
                 context.bundle_actions[self.name] = self.action
 
+            if bpy.app.version >= (5, 0):
+                self.action.layers.new("Layer")
+                self.action.layers[0].strips.new(type='KEYFRAME')
+                self.action.slots.new(id_type='OBJECT', name=self.name)
+                self.action.layers[0].strips[0].channelbag(self.action.slots[0], ensure=True)
+
             self.skeleton.build_animations(context, self)
 
         if self.morph:
@@ -1962,7 +1970,11 @@ class EggBundle(EggTable):
             context.warn("Ignoring animation targeting non-existent joint {}".format(name))
             return
 
-        fcurves = self.action.fcurves
+        if bpy.app.version >= (5, 0):
+            fcurves = self.action.layers[0].strips[0].channelbag(self.action.slots[0]).fcurves
+        else:
+            fcurves = self.action.fcurves
+
         prefix = 'pose.bones["{}"].'.format(name)
 
         # First, convert all per-frame data to matrices.  This is just easier.
